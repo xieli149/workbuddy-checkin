@@ -1,0 +1,21 @@
+执行 WorkBuddy「Buddy加油站」每日签到，领取今日通用积分。
+
+执行方式（必须走 API，不要去点界面按钮）：
+直接运行本 skill 的签到脚本一次：
+python3 <本 skill 目录>/scripts/checkin.py
+
+WorkBuddy 是 Electron 应用，会过滤模拟点击，GUI 点击方案不可行，不要尝试用浏览器或 osascript 点按钮。
+
+判读结果：
+- 退出码 0 且输出「签到成功」→ 签到成功，一句话汇报今日积分和连续天数。
+- 退出码 0 且输出「今天已签到」→ 今日已领，回报「今日 Buddy加油站 积分已领取，无需重复操作」。
+- 退出码 1（HTTP 401）→ 登录态失效。如实回报，并按下面的顺序恢复，不要让用户白登录：
+  ① macOS 优先：跑 `python3 <本 skill 目录>/scripts/setup.py --from-chrome`，直接从日常 Chrome 只读导入（不需要用户重新登录）；
+  ② 若提示日常 Chrome 里没找到登录态，再让用户在**日常用的 Chrome** 打开 https://www.codebuddy.cn/console/account 登录一次，然后重跑 ①；
+  ③ 非 macOS 才用 `python3 scripts/setup.py` 手动粘贴。
+  🔴 不要用自己浏览器工具（MCP / Playwright）的独立 profile 去抓 cookie：它与用户日常 Chrome 不互通，会让用户白登一次。
+  常见原因：超过 7 天没跑，或 Chrome 大版本升级改了 UA。需要通知可配 CHECKIN_NOTIFY_WEBHOOK。
+- 退出码 2 → 还没配置或配置不对，提示先跑 setup.py（macOS 用 --from-chrome）。
+- 其它错误 → 如实报告原因。
+
+约束：只签到一次，不影响用户当前操作；脚本执行完立即回报，不要做多余步骤。

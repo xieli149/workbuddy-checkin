@@ -1,0 +1,10 @@
+# 凭证文件：绝对不要提交进仓库（cookie 等价于账号登录态）
+scripts/cookies.json
+scripts/cookies.json.*
+scripts/token.txt
+*.bak
+
+# Python / 系统
+__pycache__/
+*.py[cod]
+.DS_Store

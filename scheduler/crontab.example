@@ -1,0 +1,15 @@
+# Linux / 服务器 cron 模板
+#
+# 用法：
+#   1. 把整个 workbuddy-checkin 目录放到服务器上（例如 /opt/workbuddy-checkin）
+#   2. 在**本机**生成 cookies.json 再拷到服务器同目录：
+#      macOS 首选 `python3 scripts/setup.py --from-chrome`（直接从日常 Chrome 只读导入）；
+#      其它平台 `python3 scripts/setup.py` 手动粘贴。
+#      （cookies.json 权限保持 600；别放进 git、别放共享目录）
+#   3. crontab -e 加入下面一行，路径按实际改
+#
+# 注意：服务器时区若是 UTC，北京时间 09:00 / 21:00 对应 01:00 / 13:00，把小时改掉。
+# 只要每天至少成功请求一次，cookie 就会随 Set-Cookie 自动续期，不用反复重导。
+# 服务器是共享或别人的机器时，请不要放凭证。
+
+0 9,21 * * * cd /opt/workbuddy-checkin && /usr/bin/python3 scripts/checkin.py >> /var/log/buddy-checkin.log 2>&1
