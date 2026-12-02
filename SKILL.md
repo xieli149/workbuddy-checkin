@@ -12,11 +12,13 @@ agent_created: true
 
 ## 给 AI 助手的执行要点（拿到本包后照做）
 
-1. **先判断平台**：`darwin` + 装了 Google Chrome → 直接跑 `python3 scripts/setup.py --from-chrome`，它会只读解密日常 Chrome 的 Cookies 库，自动写入 `scripts/cookies.json` 并试跑验证。**这一步不需要用户登录、不需要手动复制 cookie、不需要浏览器工具**。
-2. 🔴 **不要用你自己的浏览器工具（MCP / Playwright）去抓 cookie**：这类工具通常用**独立 profile**，和用户日常 Chrome 的 cookie 完全隔离。让用户在「日常 Chrome」登录后你去抓，抓到的仍是未登录状态，用户会白登一次。2026-11-30 实测踩过这个坑。
-3. 非 macOS、或 `--from-chrome` 报「没找到登录态」→ 让用户在**日常 Chrome** 打开 `https://www.codebuddy.cn/console/account` 登录一次，再重跑 `--from-chrome`（读的是同一个库）；仍不行才走手动粘贴或 AI 抓 cookie 路线。
+1. **先判断平台，再选登录态导入路线**：
+   - **macOS + Google Chrome**：直接跑 `python3 scripts/setup.py --from-chrome`，只读解密日常 Chrome 的 Cookies 库，自动写入 `scripts/cookies.json` 并试跑验证。不需要用户登录、不需要手动复制 cookie、不需要浏览器工具。
+   - **Windows / Linux**：**不要跑 `--from-chrome`**（它只支持 macOS）。有浏览器工具就走「路线 C：让 AI 帮你抓」，但登录必须发生在 AI 能控制的那个浏览器里；没有浏览器工具就走「路线 B：通用手动粘贴」。
+2. 🔴 **不要用你自己的浏览器工具（MCP / Playwright）去抓日常 Chrome 的 cookie**：这类工具通常用**独立 profile**，和用户日常 Chrome 的 cookie 完全隔离。让用户在「日常 Chrome」登录后你去抓，抓到的仍是未登录状态，用户会白登一次。2026-11-30 实测踩过这个坑。
+3. **Windows 的一键读取为什么不做**：Chrome 127+ 在 Windows 上启用了 App-Bound Encryption（v20），cookie 密钥绑定 Chrome 进程，外部 Python 脚本无法正常解密。网上那些绕过方案涉及进程注入/提权，不适合放进分享包。**Windows 用户走路线 B 或 C，脚本本身签到和定时都支持 Windows。**
 4. 全程**不要把 cookie / UA / 钥匙串密码打进对话**，不要把 `scripts/cookies.json` 提交进 git。
-5. 最后配一个定时任务（`automation-prompt.txt` / `scheduler/`），跑一次 `python3 scripts/checkin.py` 确认退出码 0。
+5. 最后按平台配一个定时任务：macOS 用 `scheduler/install-launchd.sh`；Windows 用 `scheduler/install_windows.py`；Linux 用 `scheduler/crontab.example`；也可以走 WorkBuddy 自动化。配完跑一次 `python scripts/checkin.py`（Windows）或 `python3 scripts/checkin.py`（macOS / Linux）确认退出码 0。
 
 ## 先说清楚三件事
 
@@ -30,14 +32,15 @@ agent_created: true
 
 ### 第 1 步：放好目录
 
-- WorkBuddy 用户：整个文件夹放到 `~/.workbuddy/skills/` 下，之后可以直接让 AI 帮你跑和排查。
-- 只想用脚本：放任意目录都行，脚本路径全部相对自身目录，不依赖 WorkBuddy。
+- **macOS / Linux**：WorkBuddy 用户可放到 `~/.workbuddy/skills/` 下；只想用脚本放任意目录都行。
+- **Windows**：放任意目录即可，例如 `C:\Tools\workbuddy-checkin`，不强制放 WorkBuddy 的 skill 目录。路径可以含空格或中文，脚本内部都用动态路径。
+- 脚本路径全部相对自身目录，不依赖 WorkBuddy。
 
-需要 Python 3（macOS / Linux 一般自带，Windows 装任意 Python 3 即可）。纯标准库，零第三方依赖。
+需要 Python 3：macOS / Linux 一般自带；Windows 从 [python.org](https://www.python.org/) 安装时勾选 **Add Python to PATH**。Windows 终端里命令通常用 `python`，macOS / Linux 用 `python3`。纯标准库，零第三方依赖。
 
 ### 第 2 步：导入登录态（一次性）
 
-**路线 A｜macOS 一键导入（首选，2026-11-30 新增）**
+**路线 A｜macOS 一键导入（仅 macOS，首选）**
 
 ```bash
 python3 scripts/setup.py --from-chrome
@@ -53,7 +56,7 @@ python3 scripts/setup.py --from-chrome
 
 > 🔴 如果 AI 帮你装：别让它用自己浏览器工具的独立 profile 去抓 cookie，那个 profile 和你的日常 Chrome 不互通。直接让它跑上面这条命令即可。
 
-**路线 B｜通用手动粘贴（Windows / Linux / 未装 Chrome）**
+**路线 B｜通用手动粘贴（Windows / Linux 推荐，或 macOS 兜底）**
 
 1. Chrome 打开并登录 `https://www.codebuddy.cn/console/account`（微信或腾讯云账号）。
 2. 按 F12 → Application（应用）→ Storage → Cookies → `https://www.codebuddy.cn`。
@@ -62,6 +65,10 @@ python3 scripts/setup.py --from-chrome
 5. 运行向导，按提示粘贴（输入不回显，脚本不打印内容）：
 
 ```bash
+# Windows（PowerShell 或 CMD）
+python scripts/setup.py
+
+# macOS / Linux
 python3 scripts/setup.py
 ```
 
@@ -69,16 +76,21 @@ python3 scripts/setup.py
 
 把下面这句发给你的 AI 助手，然后运行向导导入：
 
-> 帮我把 `www.codebuddy.cn` 的登录态导出来：用浏览器工具读取该域下 `session`、`session_2`、`tgw_l7_route` 三个 cookie（httpOnly 也要能读到，用 `context.cookies()` 而不是 `document.cookie`），连同当前 `navigator.userAgent`，写成 `{"cookies":[...],"user_agent":"..."}` 存到 `/tmp/buddy-cookies.json`。不要把 cookie 内容输出到对话里。
+> 帮我把 `www.codebuddy.cn` 的登录态导出来：用浏览器工具读取该域下 `session`、`session_2`、`tgw_l7_route` 三个 cookie（httpOnly 也要能读到，用 `context.cookies()` 而不是 `document.cookie`），连同当前 `navigator.userAgent`，写成 `{"cookies":[...],"user_agent":"..."}` 存到临时文件（Windows 用 `%TEMP%\buddy-cookies.json`，macOS / Linux 用 `/tmp/buddy-cookies.json`）。不要把 cookie 内容输出到对话里。
 
 ```bash
+# Windows（PowerShell）
+python scripts/setup.py --from-file "$env:TEMP\buddy-cookies.json"
+Remove-Item "$env:TEMP\buddy-cookies.json"
+
+# macOS / Linux
 python3 scripts/setup.py --from-file /tmp/buddy-cookies.json
 rm -f /tmp/buddy-cookies.json
 ```
 
 全程 cookie 不进对话、不进日志，临时文件用完删掉。AI 如果直接写文件更方便，也可以让它写到包里的 `scripts/cookies.json`（同样别把值回显）。
 
-> ⚠️ 用路线 C 时，**登录动作必须发生在 AI 控制的那个浏览器里**。如果你是在自己日常 Chrome 里登录的，AI 的浏览器工具读不到，请改用路线 A。
+> ⚠️ 用路线 C 时，**登录动作必须发生在 AI 控制的那个浏览器里**。如果你是在自己日常 Chrome 里登录的，AI 的浏览器工具读不到：macOS 改用路线 A；Windows 请在 AI 控制的浏览器里登录一次，或改走路线 B 手动粘贴。
 
 ### 第 3 步：试跑一次
 
@@ -88,7 +100,7 @@ python3 scripts/checkin.py
 
 返回 `code=0` 带 `credit` / `streak_days` 是签到成功；返回「今天已签到」是今天已经领过，正常跳过。两者都算成功。
 
-### 第 4 步：配一个定时任务（三选一）
+### 第 4 步：配一个定时任务（四选一）
 
 **方式一：WorkBuddy 自动化**（最省心，适合电脑常开 WorkBuddy）
 
@@ -104,7 +116,26 @@ bash scheduler/install-launchd.sh
 
 脚本会按本机实际路径生成 plist 并加载，默认每天 09:00 和 21:00 各跑一次。日志在 `~/Library/Logs/buddy-checkin.log`。
 
-**方式三：Linux / 服务器 cron**（电脑关机也不漏）
+**方式三：Windows 任务计划程序**（不依赖 WorkBuddy 会话）
+
+在 **PowerShell 或 CMD** 里进入本包目录后执行：
+
+```powershell
+python scheduler/install_windows.py --check    # 先检查环境，不注册任何任务
+python scheduler/install_windows.py            # 注册任务
+```
+
+脚本调用 Windows 自带的 `schtasks.exe`，注册三条**当前用户**任务：每天 **09:00**、每天 **21:00**、**用户登录时**各补跑一次。接口幂等，重复执行不会多领。日志在 `%LOCALAPPDATA%\BuddyCheckin\`。
+
+卸载：
+
+```powershell
+python scheduler/install_windows.py --uninstall
+```
+
+安装脚本为纯 ASCII、纯标准库，不会生成 `.bat` / `.ps1` 文件；路径含空格或中文也可用。**首次使用先跑 `--check`**；目前该脚本做了语法与命令构造的 mock 验证，尚未在 Windows 实机验证，若注册失败请把 `schtasks` 的报错发给 AI 排查。
+
+**方式四：Linux / 服务器 cron**（电脑关机也不漏）
 
 见 `scheduler/crontab.example`。注意服务器是共享或别人的机器时别放凭证。
 
@@ -124,10 +155,10 @@ bash scheduler/install-launchd.sh
 
 按可能性从高到低排查：
 
-1. **UA 不匹配**（最常见）：Chrome 大版本升级后，浏览器 UA 变了，但 `cookies.json` 里存的还是旧的。重跑 `setup.py --from-chrome`（macOS 会自动重新读新 UA）；手动路线则要重新粘贴真实 UA。
+1. **UA 不匹配**（最常见）：Chrome 大版本升级后，浏览器 UA 变了，但 `cookies.json` 里存的还是旧的。macOS 重跑 `setup.py --from-chrome`（会自动重新读新 UA）；Windows / Linux 走路线 B 重新粘贴真实 UA，或走路线 C 让 AI 重抓。
 2. **连续多天没跑**：cookie 超过有效期且没被滚动续期，服务端会话已注销。重新导入一次即可。
 3. **页面没真正登录**：确认 `https://www.codebuddy.cn/console/account` 打开后是已登录状态，不是登录页。
-4. 🔴 **别让用户白登**：如果用户说「我已经登录了」，先确认他登在**哪个浏览器**。日常 Chrome 和 AI 浏览器工具的独立 profile 不互通。macOS 直接跑 `--from-chrome` 读日常 Chrome 的 Cookies 库即可，不需要重新登录。
+4. 🔴 **别让用户白登**：如果用户说「我已经登录了」，先确认他登在**哪个浏览器**。日常 Chrome 和 AI 浏览器工具的独立 profile 不互通。macOS 直接跑 `--from-chrome` 读日常 Chrome 的 Cookies 库即可，不需要重新登录；Windows 不能直接读日常 Chrome 的加密库，请走路线 B 或 C，不要重复让用户在同一个日常 Chrome 里登录。
 
 想让失败时收到通知，给脚本加一个环境变量即可（飞书 / 企业微信 / 钉钉机器人 webhook 都兼容，不配就不发）：
 
@@ -140,7 +171,8 @@ CHECKIN_NOTIFY_WEBHOOK="https://你的机器人地址" python3 scripts/checkin.p
 - 包里**不含任何账号凭证**。`cookies.json` 由每个人自己生成，且必须 `chmod 600`；`.gitignore` 已排除凭证文件。
 - 只请求官方域名 `www.codebuddy.cn`，不请求任何第三方服务器，无后台常驻进程。
 - 绝不打印、绝不记录、绝不外传 cookie 值、钥匙串密码或派生密钥；日志里只有签到结果。
-- `--from-chrome` 只读 Chrome 的 Cookies 数据库，解密全在本机完成，不改动任何浏览器文件。
+- `--from-chrome` 只读 Chrome 的 Cookies 数据库，解密全在本机完成，不改动任何浏览器文件；该能力仅限 macOS。
+- Windows 的 Chrome 127+ 使用 App-Bound Encryption（v20），外部脚本无法正常解密，因此 Windows 不提供一键读取，只走路线 B / C。脚本不使用进程注入、提权或远程调试端口。
 - 请只用于自己的账号，遵守平台当期规则。积分规则（每日额度、连签奖励等）以客户端展示为准，脚本不写死数值。
 
 ## 文件结构
@@ -157,5 +189,6 @@ workbuddy-checkin/
 ├── automation-prompt.txt       # WorkBuddy 定时任务 prompt 模板
 └── scheduler/
     ├── install-launchd.sh      # macOS 定时安装脚本
+    ├── install_windows.py      # Windows 任务计划安装/卸载（纯标准库）
     └── crontab.example         # Linux / 服务器 cron 模板
 ```
