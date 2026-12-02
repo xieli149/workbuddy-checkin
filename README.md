@@ -38,6 +38,8 @@ python scheduler/install_windows.py      # 注册 09:00 / 21:00 / 登录时三�
 
 Windows 定时卸载：`python scheduler/install_windows.py --uninstall`。日志在 `%LOCALAPPDATA%\BuddyCheckin\`。
 
+Windows 安装脚本已在 GitHub Actions 的真实 Windows 环境中通过冒烟测试（脚本编译、平台拦截、任务注册、查询、卸载）；测试只用假凭证，不执行真实签到。Windows 登录态仍需手动粘贴或由 AI 在其控制的浏览器里登录后抓取，Chrome 的安全机制不允许外部脚本直接读取。
+
 完整说明、401 排查、安全边界见 `SKILL.md`。
 
 ## 三点提醒

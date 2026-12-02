@@ -133,7 +133,7 @@ python scheduler/install_windows.py            # 注册任务
 python scheduler/install_windows.py --uninstall
 ```
 
-安装脚本为纯 ASCII、纯标准库，不会生成 `.bat` / `.ps1` 文件；路径含空格或中文也可用。**首次使用先跑 `--check`**；目前该脚本做了语法与命令构造的 mock 验证，尚未在 Windows 实机验证，若注册失败请把 `schtasks` 的报错发给 AI 排查。
+安装脚本为纯 ASCII、纯标准库，不会生成 `.bat` / `.ps1` 文件；路径含空格或中文也可用。**首次使用先跑 `--check`**。该脚本已在 GitHub Actions 的 Windows runner（Windows Server、Python 3.13）上通过冒烟测试：脚本编译、平台拦截、三条任务注册、查询和卸载均验证通过；测试使用假凭证，没有执行真实签到。
 
 **方式四：Linux / 服务器 cron**（电脑关机也不漏）
 
@@ -182,6 +182,8 @@ workbuddy-checkin/
 ├── SKILL.md                    # 本说明
 ├── README.md                   # 一页速览 + 发给 AI 的指令
 ├── .gitignore                  # 排除凭证文件
+├── .github/workflows/
+│   └── windows-smoke-test.yml  # Windows 安装脚本实机冒烟测试
 ├── scripts/
 │   ├── checkin.py              # 签到主脚本（Python 3，纯标准库）
 │   ├── setup.py                # 登录态导入向导：--from-chrome / 交互式 / --from-file
