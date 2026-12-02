@@ -49,6 +49,15 @@ def log(msg):
         datetime.datetime.now().strftime("%Y-%m-%d %H:%M:%S"), msg), flush=True)
 
 
+def configure_console():
+    """Windows 终端默认可能是 cp1252，统一用 UTF-8 输出中文日志。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
+
+
 def load_cookies():
     """读取 cookies.json，返回 ([(name, value), ...], user_agent)。
 
@@ -177,6 +186,7 @@ def notify(text):
 
 
 def main():
+    configure_console()
     try:
         pairs, ua = load_cookies()
     except RuntimeError as e:

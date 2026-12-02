@@ -52,6 +52,15 @@ def log(msg):
     print(msg, flush=True)
 
 
+def configure_console():
+    """Windows 终端默认可能是 cp1252，统一用 UTF-8 输出中文日志。"""
+    for stream in (sys.stdout, sys.stderr):
+        try:
+            stream.reconfigure(encoding="utf-8", errors="replace")
+        except (AttributeError, OSError):
+            pass
+
+
 # ---------------------------------------------------------------- 通用：UA 探测
 
 def guess_ua():
@@ -343,6 +352,7 @@ def verify():
 
 
 def main():
+    configure_console()
     ap = argparse.ArgumentParser(description="导入 Buddy加油站 浏览器登录态")
     ap.add_argument("--from-chrome", action="store_true",
                     help="macOS：从日常 Chrome 只读导入 cookie + UA（无需登录、无需复制）")
