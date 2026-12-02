@@ -34,12 +34,16 @@ jobs:
       - name: Verify macOS-only import guard on Windows
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $false
           python scripts/setup.py --from-chrome
-          if ($LASTEXITCODE -ne 2) { throw "expected --from-chrome to exit 2 on Windows" }
+          $code = $LASTEXITCODE
+          if ($code -ne 2) { throw "expected --from-chrome to exit 2 on Windows, got $code" }
+          exit 0
 
       - name: Register, query and uninstall scheduled tasks
         shell: pwsh
         run: |
+          $PSNativeCommandUseErrorActionPreference = $false
           $testRoot = Join-Path $env:RUNNER_TEMP "buddy-smoke"
           $testPkg = Join-Path $testRoot "workbuddy-checkin"
           New-Item -ItemType Directory -Force -Path $testPkg | Out-Null
@@ -64,3 +68,4 @@ jobs:
 
           schtasks /Query /TN BuddyCheckinDaily-0900 | Out-Null
           if ($LASTEXITCODE -eq 0) { throw "task still exists after uninstall" }
+          exit 0
