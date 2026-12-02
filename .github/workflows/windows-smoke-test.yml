@@ -1,0 +1,66 @@
+name: windows-smoke-test
+
+on:
+  push:
+    branches: [main]
+    paths:
+      - "scheduler/install_windows.py"
+      - "scripts/checkin.py"
+      - "scripts/setup.py"
+      - ".github/workflows/windows-smoke-test.yml"
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  smoke:
+    runs-on: windows-latest
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up Python
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.13"
+
+      - name: Compile Python scripts
+        shell: pwsh
+        run: |
+          python -m py_compile scripts/checkin.py scripts/setup.py scheduler/install_windows.py
+          if ($LASTEXITCODE -ne 0) { throw "py_compile failed" }
+
+      - name: Verify macOS-only import guard on Windows
+        shell: pwsh
+        run: |
+          python scripts/setup.py --from-chrome
+          if ($LASTEXITCODE -ne 2) { throw "expected --from-chrome to exit 2 on Windows" }
+
+      - name: Register, query and uninstall scheduled tasks
+        shell: pwsh
+        run: |
+          $testRoot = Join-Path $env:RUNNER_TEMP "buddy-smoke"
+          $testPkg = Join-Path $testRoot "workbuddy-checkin"
+          New-Item -ItemType Directory -Force -Path $testPkg | Out-Null
+          Copy-Item -Path .\* -Destination $testPkg -Recurse -Force
+          Set-Location $testPkg
+          # Dummy file for environment checks only. Never used for a real check-in.
+          '{"cookies":[],"user_agent":"Mozilla/5.0 smoke-test"}' | Set-Content -Encoding ascii scripts\cookies.json
+
+          python scheduler/install_windows.py --check
+          if ($LASTEXITCODE -ne 0) { throw "--check failed" }
+
+          python scheduler/install_windows.py
+          if ($LASTEXITCODE -ne 0) { throw "register failed" }
+
+          foreach ($name in @("BuddyCheckinDaily-0900", "BuddyCheckinDaily-2100", "BuddyCheckinDaily-Logon")) {
+            schtasks /Query /TN $name | Out-Null
+            if ($LASTEXITCODE -ne 0) { throw "task not found: $name" }
+          }
+
+          python scheduler/install_windows.py --uninstall
+          if ($LASTEXITCODE -ne 0) { throw "uninstall failed" }
+
+          schtasks /Query /TN BuddyCheckinDaily-0900 | Out-Null
+          if ($LASTEXITCODE -eq 0) { throw "task still exists after uninstall" }
